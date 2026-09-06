@@ -85,10 +85,10 @@ func truncate(s string, n int) string {
 }
 
 type preloginResp struct {
-	KDF             int    `json:"kdf"`
-	KDFIterations   uint32 `json:"kdfIterations"`
-	KDFMemory       uint32 `json:"kdfMemory"`
-	KDFParallelism  uint32 `json:"kdfParallelism"`
+	KDF            int    `json:"kdf"`
+	KDFIterations  uint32 `json:"kdfIterations"`
+	KDFMemory      uint32 `json:"kdfMemory"`
+	KDFParallelism uint32 `json:"kdfParallelism"`
 }
 
 func (c *Client) Prelogin() error {
@@ -224,8 +224,6 @@ func (c *Client) CreateCipher(cipherJSON any) ([]byte, error) {
 func (c *Client) EditCipher(id string, cipherJSON any) ([]byte, error) {
 	return c.api("PUT", "/api/ciphers/"+id, cipherJSON, true)
 }
-
-
 
 func deviceID() string {
 	// stable per machine: hash of hostname (no secrets involved)
