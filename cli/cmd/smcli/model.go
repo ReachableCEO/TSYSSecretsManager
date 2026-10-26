@@ -150,8 +150,11 @@ func DecryptCipher(userKey []byte, raw []byte) (*PlainCipher, error) {
 }
 
 // BuildSecureNoteJSON produces an encrypted create/update payload for a
-// secure-note item with hidden fields (type 1).
-func BuildSecureNoteJSON(userKey []byte, name, folderID, notes string, fields []PlainField, existing *cipherRaw) (map[string]any, error) {
+// secure-note item with hidden fields (type 1). profileID is the user UUID
+// from /api/sync — Vaultwarden >= 1.37.4 requires it as `encryptedFor` on
+// every cipher create/edit body (missing it = Rocket HTML 422).
+func BuildSecureNoteJSON(userKey []byte, profileID, name, folderID, notes string, fields []PlainField, existing *cipherRaw) (map[string]any, error) {
+	_ = profileID // RED STUB: accepted but not yet applied (tests fail by design)
 	nameEnc, err := encStr(userKey, name)
 	if err != nil {
 		return nil, err
@@ -217,8 +220,10 @@ func parseEnvFields(text string) []PlainField {
 
 // BuildLoginJSON produces an encrypted login-item payload: username/password
 // as first-class login fields, URIs, and the remaining keys as custom fields
-// (hidden for secrets, text for URLs/IDs).
-func BuildLoginJSON(userKey []byte, name, folderID, username, password string, uris []string, fields []PlainField, existing *cipherRaw) (map[string]any, error) {
+// (hidden for secrets, text for URLs/IDs). profileID is the user UUID from
+// /api/sync — sent as `encryptedFor` (required by Vaultwarden >= 1.37.4).
+func BuildLoginJSON(userKey []byte, profileID, name, folderID, username, password string, uris []string, fields []PlainField, existing *cipherRaw) (map[string]any, error) {
+	_ = profileID // RED STUB: accepted but not yet applied (tests fail by design)
 	nameEnc, err := encStr(userKey, name)
 	if err != nil {
 		return nil, err
