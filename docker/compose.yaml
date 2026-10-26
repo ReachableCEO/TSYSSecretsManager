@@ -10,7 +10,7 @@
 name: knel-secretsmanager
 services:
   smcli:
-    image: git.knownelement.com/knel/knel-secretsmanager-cli@sha256:085003e167c4471d424c4c95836ac9e3f9d2e732a5179586a14dee213be8782e
+    image: git.knownelement.com/knel/knel-secretsmanager-cli@sha256:29caa1278dd03e50dc65e8326b7698daa0db9c4a240c5cf90c27366dfe0c87b4
     container_name: ukrrs-secretsmgr-cli
     restart: unless-stopped
     entrypoint: ["sleep", "infinity"]
