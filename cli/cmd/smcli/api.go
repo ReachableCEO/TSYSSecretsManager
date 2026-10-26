@@ -33,6 +33,7 @@ type Client struct {
 	MasterKey    []byte // 32B
 	StretchedKey []byte // 64B
 	UserSymKey   []byte // 64B (decrypted from profile.Key)
+	ProfileID    string // user UUID from sync profile (encryptedFor on writes)
 }
 
 func (c *Client) api(method, path string, body any, auth bool) ([]byte, error) {
@@ -217,6 +218,7 @@ func (c *Client) Login() error {
 
 type syncResp struct {
 	Profile struct {
+		ID         string `json:"id"`
 		Key        string `json:"key"`
 		PrivateKey string `json:"privateKey"`
 		Email      string `json:"email"`
@@ -241,6 +243,7 @@ func (c *Client) Unlock() error {
 	if s.Profile.Key == "" {
 		return errors.New("sync: empty profile key")
 	}
+	c.ProfileID = s.Profile.ID
 	es, err := ParseEncString(s.Profile.Key)
 	if err != nil {
 		return err
@@ -255,6 +258,25 @@ func (c *Client) Unlock() error {
 // Sync returns the raw sync payload (cached by caller as needed).
 func (c *Client) Sync() ([]byte, error) {
 	return c.api("GET", "/api/sync?excludeDomains=true", nil, true)
+}
+
+// ProfileIDFromSync extracts the user UUID from a /api/sync payload.
+// Vaultwarden >= 1.37.4 requires it as `encryptedFor` on every cipher
+// create/edit body (failure class pwvault-cipher-create-422); a missing id
+// is an explicit error, never a silent empty field.
+func ProfileIDFromSync(raw []byte) (string, error) {
+	var s struct {
+		Profile struct {
+			ID string `json:"id"`
+		} `json:"profile"`
+	}
+	if err := json.Unmarshal(raw, &s); err != nil {
+		return "", fmt.Errorf("sync payload: %w", err)
+	}
+	if s.Profile.ID == "" {
+		return "", errors.New("sync: empty profile id — encryptedFor is required by Vaultwarden >= 1.37.4 (re-login and retry)")
+	}
+	return s.Profile.ID, nil
 }
 
 // CreateCipher posts an encrypted cipher.

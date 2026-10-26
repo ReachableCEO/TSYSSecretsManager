@@ -150,8 +150,13 @@ func DecryptCipher(userKey []byte, raw []byte) (*PlainCipher, error) {
 }
 
 // BuildSecureNoteJSON produces an encrypted create/update payload for a
-// secure-note item with hidden fields (type 1).
-func BuildSecureNoteJSON(userKey []byte, name, folderID, notes string, fields []PlainField, existing *cipherRaw) (map[string]any, error) {
+// secure-note item with hidden fields (type 1). profileID is the user UUID
+// from /api/sync — Vaultwarden >= 1.37.4 requires it as `encryptedFor` on
+// every cipher create/edit body (missing it = Rocket HTML 422).
+func BuildSecureNoteJSON(userKey []byte, profileID, name, folderID, notes string, fields []PlainField, existing *cipherRaw) (map[string]any, error) {
+	if profileID == "" {
+		return nil, fmt.Errorf("BuildSecureNoteJSON: empty profile id — encryptedFor is required by Vaultwarden >= 1.37.4 (re-login and retry)")
+	}
 	nameEnc, err := encStr(userKey, name)
 	if err != nil {
 		return nil, err
@@ -177,11 +182,12 @@ func BuildSecureNoteJSON(userKey []byte, name, folderID, notes string, fields []
 		})
 	}
 	payload := map[string]any{
-		"type":       2,
-		"name":       nameEnc,
-		"notes":      notesEnc,
-		"fields":     encFields,
-		"secureNote": map[string]any{"type": 0},
+		"type":         2,
+		"name":         nameEnc,
+		"notes":        notesEnc,
+		"fields":       encFields,
+		"secureNote":   map[string]any{"type": 0},
+		"encryptedFor": profileID,
 	}
 	if folderID != "" {
 		payload["folderId"] = folderID
@@ -217,8 +223,12 @@ func parseEnvFields(text string) []PlainField {
 
 // BuildLoginJSON produces an encrypted login-item payload: username/password
 // as first-class login fields, URIs, and the remaining keys as custom fields
-// (hidden for secrets, text for URLs/IDs).
-func BuildLoginJSON(userKey []byte, name, folderID, username, password string, uris []string, fields []PlainField, existing *cipherRaw) (map[string]any, error) {
+// (hidden for secrets, text for URLs/IDs). profileID is the user UUID from
+// /api/sync — sent as `encryptedFor` (required by Vaultwarden >= 1.37.4).
+func BuildLoginJSON(userKey []byte, profileID, name, folderID, username, password string, uris []string, fields []PlainField, existing *cipherRaw) (map[string]any, error) {
+	if profileID == "" {
+		return nil, fmt.Errorf("BuildLoginJSON: empty profile id — encryptedFor is required by Vaultwarden >= 1.37.4 (re-login and retry)")
+	}
 	nameEnc, err := encStr(userKey, name)
 	if err != nil {
 		return nil, err
@@ -261,7 +271,7 @@ func BuildLoginJSON(userKey []byte, name, folderID, username, password string, u
 		}
 		encFields = append(encFields, map[string]any{"type": f.Type, "name": fn, "value": fv})
 	}
-	payload := map[string]any{"type": 1, "name": nameEnc, "login": login}
+	payload := map[string]any{"type": 1, "name": nameEnc, "login": login, "encryptedFor": profileID}
 	if len(encFields) > 0 {
 		payload["fields"] = encFields
 	}

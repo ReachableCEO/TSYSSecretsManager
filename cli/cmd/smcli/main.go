@@ -306,6 +306,10 @@ func cmdSet(name, file string, kv []string, folderID string) error {
 	if err != nil {
 		return err
 	}
+	pid, err := ProfileIDFromSync(raw)
+	if err != nil {
+		return err
+	}
 	pc, _, err := findCipher(c, c.UserSymKey, name)
 	exists := err == nil
 	var payload map[string]any
@@ -315,13 +319,13 @@ func cmdSet(name, file string, kv []string, folderID string) error {
 		if err != nil {
 			return err
 		}
-		payload, err = BuildSecureNoteJSON(c.UserSymKey, name, folderID, pc.Notes, fields, cr)
+		payload, err = BuildSecureNoteJSON(c.UserSymKey, pid, name, folderID, pc.Notes, fields, cr)
 		if err != nil {
 			return err
 		}
 		_, err = c.EditCipher(pc.ID, payload)
 	} else {
-		payload, err = BuildSecureNoteJSON(c.UserSymKey, name, folderID, "", fields, nil)
+		payload, err = BuildSecureNoteJSON(c.UserSymKey, pid, name, folderID, "", fields, nil)
 		if err != nil {
 			return err
 		}
@@ -550,7 +554,11 @@ func cmdConvert(name string) error {
 		folderID = v
 	}
 	username, password, uris, rest := classifyCreds(all)
-	payload, err := BuildLoginJSON(c.UserSymKey, name, folderID, username, password, uris, rest, nil)
+	pid, err := ProfileIDFromSync(raw)
+	if err != nil {
+		return err
+	}
+	payload, err := BuildLoginJSON(c.UserSymKey, pid, name, folderID, username, password, uris, rest, nil)
 	if err != nil {
 		return err
 	}
@@ -581,6 +589,10 @@ func cmdSetField(name, key, value string) error {
 		return err
 	}
 	raw, err := c.Sync()
+	if err != nil {
+		return err
+	}
+	pid, err := ProfileIDFromSync(raw)
 	if err != nil {
 		return err
 	}
@@ -647,7 +659,10 @@ func cmdSetField(name, key, value string) error {
 			cr.Fields = append(cr.Fields, CipherField{Type: 1, Name: &fn, Value: &fv})
 		}
 	}
-	payload := map[string]any{"type": cr.Type, "name": cr.Name}
+	if pid == "" {
+		return fmt.Errorf("setfield: empty profile id — encryptedFor is required by Vaultwarden >= 1.37.4 (re-login and retry)")
+	}
+	payload := map[string]any{"type": cr.Type, "name": cr.Name, "encryptedFor": pid}
 	if cr.Login != nil {
 		payload["login"] = cr.Login
 	}
