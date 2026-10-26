@@ -154,7 +154,9 @@ func DecryptCipher(userKey []byte, raw []byte) (*PlainCipher, error) {
 // from /api/sync — Vaultwarden >= 1.37.4 requires it as `encryptedFor` on
 // every cipher create/edit body (missing it = Rocket HTML 422).
 func BuildSecureNoteJSON(userKey []byte, profileID, name, folderID, notes string, fields []PlainField, existing *cipherRaw) (map[string]any, error) {
-	_ = profileID // RED STUB: accepted but not yet applied (tests fail by design)
+	if profileID == "" {
+		return nil, fmt.Errorf("BuildSecureNoteJSON: empty profile id — encryptedFor is required by Vaultwarden >= 1.37.4 (re-login and retry)")
+	}
 	nameEnc, err := encStr(userKey, name)
 	if err != nil {
 		return nil, err
@@ -180,11 +182,12 @@ func BuildSecureNoteJSON(userKey []byte, profileID, name, folderID, notes string
 		})
 	}
 	payload := map[string]any{
-		"type":       2,
-		"name":       nameEnc,
-		"notes":      notesEnc,
-		"fields":     encFields,
-		"secureNote": map[string]any{"type": 0},
+		"type":         2,
+		"name":         nameEnc,
+		"notes":        notesEnc,
+		"fields":       encFields,
+		"secureNote":   map[string]any{"type": 0},
+		"encryptedFor": profileID,
 	}
 	if folderID != "" {
 		payload["folderId"] = folderID
@@ -223,7 +226,9 @@ func parseEnvFields(text string) []PlainField {
 // (hidden for secrets, text for URLs/IDs). profileID is the user UUID from
 // /api/sync — sent as `encryptedFor` (required by Vaultwarden >= 1.37.4).
 func BuildLoginJSON(userKey []byte, profileID, name, folderID, username, password string, uris []string, fields []PlainField, existing *cipherRaw) (map[string]any, error) {
-	_ = profileID // RED STUB: accepted but not yet applied (tests fail by design)
+	if profileID == "" {
+		return nil, fmt.Errorf("BuildLoginJSON: empty profile id — encryptedFor is required by Vaultwarden >= 1.37.4 (re-login and retry)")
+	}
 	nameEnc, err := encStr(userKey, name)
 	if err != nil {
 		return nil, err
@@ -266,7 +271,7 @@ func BuildLoginJSON(userKey []byte, profileID, name, folderID, username, passwor
 		}
 		encFields = append(encFields, map[string]any{"type": f.Type, "name": fn, "value": fv})
 	}
-	payload := map[string]any{"type": 1, "name": nameEnc, "login": login}
+	payload := map[string]any{"type": 1, "name": nameEnc, "login": login, "encryptedFor": profileID}
 	if len(encFields) > 0 {
 		payload["fields"] = encFields
 	}

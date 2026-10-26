@@ -265,7 +265,18 @@ func (c *Client) Sync() ([]byte, error) {
 // create/edit body (failure class pwvault-cipher-create-422); a missing id
 // is an explicit error, never a silent empty field.
 func ProfileIDFromSync(raw []byte) (string, error) {
-	return "", nil // RED STUB: not yet implemented (tests fail by design)
+	var s struct {
+		Profile struct {
+			ID string `json:"id"`
+		} `json:"profile"`
+	}
+	if err := json.Unmarshal(raw, &s); err != nil {
+		return "", fmt.Errorf("sync payload: %w", err)
+	}
+	if s.Profile.ID == "" {
+		return "", errors.New("sync: empty profile id — encryptedFor is required by Vaultwarden >= 1.37.4 (re-login and retry)")
+	}
+	return s.Profile.ID, nil
 }
 
 // CreateCipher posts an encrypted cipher.
